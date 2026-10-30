@@ -18,7 +18,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url || steps.deployment3.outputs.page_url }}
     runs-on: ubuntu-latest
 
     steps:
@@ -33,6 +33,29 @@ jobs:
         with:
           path: "."
 
+      # O GitHub às vezes ainda não "enxerga" o artefato recém-enviado
+      # ("No artifacts named github-pages were found") e a publicação falha.
+      # Tenta de novo até 2 vezes, com espera, antes de desistir.
       - name: Deploy
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Esperar antes da 2a tentativa
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+
+      - name: Deploy (2a tentativa)
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Esperar antes da 3a tentativa
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 40
+
+      - name: Deploy (3a tentativa)
+        id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
         uses: actions/deploy-pages@v4
